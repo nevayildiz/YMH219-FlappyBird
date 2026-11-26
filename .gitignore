@@ -1,0 +1,27 @@
+# Derleme çıktıları
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+out/
+publish/
+
+# IDE klasörleri
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.DotSettings.user
+
+# NuGet
+*.nupkg
+packages/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# Test / log
+TestResults/
+*.log
