@@ -1,0 +1,213 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FlappyBird.MainWindow"
+        Title="YMH219 - Flappy Bird"
+        SizeToContent="WidthAndHeight"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="#EAF6F8">
+
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#F7FFFFFF" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="22" />
+            <Setter Property="BoxShadow" Value="0 6 24 0 #55000000" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#F7A21B" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Padding" Value="0,10" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#E08E0B" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.secondary">
+            <Setter Property="Padding" Value="0,8" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.hud">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Effect">
+                <DropShadowEffect OffsetX="1.5" OffsetY="2" BlurRadius="0" Color="#99000000" />
+            </Setter>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Foreground" Value="#667085" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="Auto,Auto" Margin="20">
+
+        <!-- ================= OYUN ALANI ================= -->
+        <Border Grid.Column="0" Width="400" Height="600" CornerRadius="12" ClipToBounds="True"
+                BorderBrush="#2F4A14" BorderThickness="3">
+            <Panel>
+                <!-- Tüm oyun grafikleri GameRenderer tarafından kodla çizilir -->
+                <Canvas x:Name="GameCanvas" Width="400" Height="600" ClipToBounds="True" />
+
+                <!-- Oyun içi göstergeler (HUD) -->
+                <Grid x:Name="HudPanel" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False"
+                      ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Ellipse Width="18" Height="18" Fill="#F7C325" Stroke="#B8860B" StrokeThickness="2" />
+                        <TextBlock x:Name="CoinText" Classes="hud" FontSize="18" Text="0" VerticalAlignment="Center" />
+                        <Border x:Name="ShieldBadge" Background="#CC0277BD" CornerRadius="8" Padding="8,2"
+                                Margin="8,0,0,0" IsVisible="False">
+                            <TextBlock Text="KALKAN" Foreground="White" FontWeight="Bold" FontSize="12" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="LevelBadgeText" Grid.Column="1" Classes="hud" FontSize="16" Text="Seviye 1" />
+                </Grid>
+
+                <TextBlock x:Name="BigScoreText" Classes="hud" Text="0" FontSize="56"
+                           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,46,0,0"
+                           IsHitTestVisible="False" />
+
+                <TextBlock x:Name="ToastText" Classes="hud" FontSize="30" Foreground="#FFE45C" Opacity="0"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,220"
+                           IsHitTestVisible="False" />
+
+                <!-- Hazır / Duraklatıldı ipucu -->
+                <Border x:Name="HintPanel" Background="#99000000" CornerRadius="12" Padding="22,12"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,190,0,0"
+                        IsHitTestVisible="False" IsVisible="False">
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="HintTitle" FontSize="24" FontWeight="Bold" Foreground="White"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock x:Name="HintMessage" FontSize="14" Foreground="White"
+                                   TextAlignment="Center" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ================= GAME OVER ================= -->
+                <Border x:Name="GameOverPanel" Classes="card" Width="310" IsVisible="False"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="GAME OVER" FontSize="34" FontWeight="Black" Foreground="#E8562A"
+                                   HorizontalAlignment="Center" />
+
+                        <Grid ColumnDefinitions="Auto,*">
+                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                <Panel Width="74" Height="74">
+                                    <Ellipse x:Name="MedalCircle" Width="74" Height="74" StrokeThickness="4" />
+                                    <Ellipse Width="50" Height="50" Stroke="#55FFFFFF" StrokeThickness="2" />
+                                </Panel>
+                                <TextBlock x:Name="MedalText" FontSize="12" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+
+                            <Grid Grid.Column="1" Margin="20,4,0,0" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+                                  ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Row="0" Classes="label" Text="SKOR" />
+                                <TextBlock Grid.Row="1" x:Name="FinalScoreText" FontSize="24" FontWeight="Bold" />
+                                <TextBlock Grid.Row="2" Classes="label" Text="EN İYİ" />
+                                <TextBlock Grid.Row="3" x:Name="BestScoreText" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Grid.Row="4" Classes="label" Text="ALTIN" />
+                                <TextBlock Grid.Row="5" x:Name="FinalCoinsText" FontSize="18" FontWeight="SemiBold" />
+                                <Border Grid.Row="1" Grid.Column="1" x:Name="NewRecordBadge" Background="#E8562A"
+                                        CornerRadius="6" Padding="6,2" VerticalAlignment="Center" IsVisible="False">
+                                    <TextBlock Text="YENİ REKOR" Foreground="White" FontSize="11" FontWeight="Bold" />
+                                </Border>
+                            </Grid>
+                        </Grid>
+
+                        <TextBlock x:Name="RankText" TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center" Foreground="#344054" />
+
+                        <Grid ColumnDefinitions="*,10,*">
+                            <Button Grid.Column="0" Classes="primary" Content="Tekrar Oyna" Focusable="False"
+                                    Click="Retry_Click" />
+                            <Button Grid.Column="2" Classes="secondary" Content="Ana Menü" Focusable="False"
+                                    Click="MainMenu_Click" />
+                        </Grid>
+                        <TextBlock Classes="label" HorizontalAlignment="Center" Text="R / Enter: tekrar   ·   M: menü" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ================= ANA MENÜ ================= -->
+                <Panel x:Name="MenuPanel" Background="#33000000">
+                    <StackPanel VerticalAlignment="Center" Spacing="18">
+                        <StackPanel HorizontalAlignment="Center" Spacing="0">
+                            <TextBlock Classes="hud" Text="FLAPPY" FontSize="52" FontWeight="Black"
+                                       Foreground="#FFE45C" HorizontalAlignment="Center" />
+                            <TextBlock Classes="hud" Text="BIRD" FontSize="52" FontWeight="Black"
+                                       HorizontalAlignment="Center" Margin="0,-14,0,0" />
+                        </StackPanel>
+
+                        <Border Classes="card" Width="300" HorizontalAlignment="Center">
+                            <StackPanel Spacing="12">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Oyuncu adı" FontWeight="SemiBold" />
+                                    <TextBox x:Name="NameBox" Watermark="Adını yaz" MaxLength="16" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Zorluk" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="DifficultyBox" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                                <Button Classes="primary" Content="Oyna" Click="Play_Click" Margin="0,4,0,0" />
+                                <Button Classes="secondary" Content="Skor Tablosu" Click="Leaderboard_Click" />
+                                <TextBlock Classes="label" TextWrapping="Wrap" TextAlignment="Center"
+                                           Text="Altınları topla, kalkanla bir çarpmadan kurtul. 10 / 20 / 30 / 50 puanda bronz, gümüş, altın ve platin madalya." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Panel>
+
+                <!-- ================= SKOR TABLOSU ================= -->
+                <Panel x:Name="LeaderboardPanel" Background="#55000000" IsVisible="False">
+                    <Border Classes="card" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Skor Tablosu" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" />
+                            <TextBlock Classes="label" Text="En iyi 10 skor" HorizontalAlignment="Center" Margin="0,-10,0,0" />
+                            <StackPanel x:Name="LeaderboardRows" Spacing="2" />
+                            <Button Classes="secondary" Content="Geri" Click="Back_Click" />
+                        </StackPanel>
+                    </Border>
+                </Panel>
+            </Panel>
+        </Border>
+
+        <!-- ================= BİLGİ / KONTROL PANELİ ================= -->
+        <StackPanel Grid.Column="1" Width="220" Margin="20,0,0,0" Spacing="12">
+            <TextBlock Text="Flappy Bird" FontSize="26" FontWeight="Bold" />
+
+            <Border Background="White" CornerRadius="10" Padding="14" BorderBrush="#D0D5DD" BorderThickness="1">
+                <StackPanel Spacing="5">
+                    <TextBlock x:Name="StatusText" FontWeight="SemiBold" FontSize="15" />
+                    <TextBlock x:Name="PlayerText" />
+                    <TextBlock x:Name="ScoreText" />
+                    <TextBlock x:Name="HighScoreText" />
+                    <TextBlock x:Name="CoinsText" />
+                    <TextBlock x:Name="LevelText" />
+                    <TextBlock x:Name="SpeedText" />
+                    <TextBlock x:Name="ShieldText" />
+                </StackPanel>
+            </Border>
+
+            <Button x:Name="NewGameButton" Classes="secondary" Content="Yeni Oyun" Focusable="False"
+                    Click="NewGame_Click" />
+            <Button x:Name="PauseButton" Classes="secondary" Content="Duraklat" Focusable="False"
+                    Click="Pause_Click" />
+            <Button x:Name="SoundButton" Classes="secondary" Content="Ses: Açık" Focusable="False"
+                    Click="Sound_Click" />
+            <Button x:Name="MenuButton" Classes="secondary" Content="Ana Menü" Focusable="False"
+                    Click="MainMenu_Click" />
+
+            <TextBlock Classes="label" TextWrapping="Wrap"
+                       Text="Kontroller:&#10;Space / ↑ / W / tıklama: zıpla&#10;P / Esc: duraklat - devam&#10;R / Enter: oyun bitince tekrar&#10;M: ana menü   ·   S: ses aç/kapa" />
+
+            <TextBlock x:Name="WarningText" Foreground="#B42318" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
+        </StackPanel>
+    </Grid>
+</Window>
