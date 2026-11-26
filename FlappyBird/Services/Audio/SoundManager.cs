@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading.Tasks;
 using static FlappyBird.Services.Audio.SoundSynth;
 
 namespace FlappyBird.Services.Audio;
@@ -18,77 +17,109 @@ public enum SoundEffect
 }
 
 /// <summary>
-/// Oyun seslerini yönetir: ilk açılışta WAV dosyalarını üretir ve işletim sistemine uygun
-/// oynatıcıyla çalar. Ses çalınamazsa oyun etkilenmez, sadece ses devre dışı kalır.
+/// Oyun seslerini yönetir: açılışta WAV dosyalarını üretir, işletim sistemine uygun oynatıcıya
+/// yükler ve olaylara göre çalar. Ses çalınamazsa oyun etkilenmez, sadece ses devre dışı kalır.
 /// </summary>
 public sealed class SoundManager
 {
-    private readonly Dictionary<SoundEffect, string> _files = new();
     private readonly ISoundPlayer? _player;
-    private volatile bool _failed;
+    private bool _failed;
 
     public SoundManager()
     {
-        _player = CreatePlayerForCurrentOs();
-
         try
         {
-            GenerateSoundFiles();
+            Dictionary<SoundEffect, string> files = GenerateSoundFiles();
+            _player = CreatePlayer(files);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LastError = "Ses dosyaları oluşturulamadı: " + ex.Message;
-            _files.Clear();
-        }
-
-        if (_player is null)
-        {
-            LastError = "Bu işletim sisteminde ses desteklenmiyor.";
         }
     }
 
     public bool IsEnabled { get; set; } = true;
 
-    public bool IsAvailable => _player is not null && _files.Count > 0 && !_failed;
+    public bool IsAvailable => _player is not null && !_failed;
 
     public string? LastError { get; private set; }
 
     public void Play(SoundEffect effect)
     {
-        if (!IsEnabled || !IsAvailable || !_files.TryGetValue(effect, out string? path))
+        if (!IsEnabled || !IsAvailable)
         {
             return;
         }
 
-        ISoundPlayer player = _player!;
-        string file = path;
+        if (_player is ProcessSoundPlayer { BackgroundError: { } backgroundError })
+        {
+            Disable("Ses çalınamadı: " + backgroundError.Message);
+            return;
+        }
 
-        // Ses programını başlatmak birkaç milisaniye sürebilir; arayüz donmasın diye
-        // bu iş arka plandaki bir iş parçacığında (thread pool) yapılır.
-        Task.Run(() =>
+        try
+        {
+            _player!.Play(effect);
+        }
+        catch (Exception ex)
+        {
+            Disable("Ses çalınamadı: " + ex.Message);
+        }
+    }
+
+    private void Disable(string reason)
+    {
+        _failed = true;
+        LastError = reason;
+    }
+
+    /// <summary>
+    /// İşletim sistemine göre en uygun oynatıcıyı seçer. macOS'ta önce yerel NSSound denenir;
+    /// başarısız olursa afplay komutuna geri dönülür.
+    /// </summary>
+    private ISoundPlayer? CreatePlayer(Dictionary<SoundEffect, string> files)
+    {
+        var candidates = new List<Func<ISoundPlayer>>();
+
+        if (OperatingSystem.IsMacOS())
+        {
+            candidates.Add(() => new MacNativeSoundPlayer());
+            candidates.Add(() => new ProcessSoundPlayer("afplay"));
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            candidates.Add(() => new WindowsSoundPlayer());
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            candidates.Add(() => new ProcessSoundPlayer("aplay", "-q"));
+        }
+
+        foreach (var create in candidates)
         {
             try
             {
-                player.Play(file);
+                ISoundPlayer player = create();
+                foreach (var (effect, path) in files)
+                {
+                    player.Load(effect, path);
+                }
+
+                LastError = null;
+                return player;
             }
             catch (Exception ex)
             {
-                // Oynatıcı programı bulunamazsa (ör. afplay/aplay yok) sesi kapat, oyuna devam et.
-                _failed = true;
-                LastError = "Ses çalınamadı: " + ex.Message;
+                // Bu oynatıcı çalışmadı, sıradakini dene
+                LastError = "Ses oynatıcı başlatılamadı: " + ex.Message;
             }
-        });
-    }
+        }
 
-    private static ISoundPlayer? CreatePlayerForCurrentOs()
-    {
-        if (OperatingSystem.IsMacOS()) return new MacSoundPlayer();
-        if (OperatingSystem.IsWindows()) return new WindowsSoundPlayer();
-        if (OperatingSystem.IsLinux()) return new LinuxSoundPlayer();
+        LastError ??= "Bu işletim sisteminde ses desteklenmiyor.";
         return null;
     }
 
-    private void GenerateSoundFiles()
+    private static Dictionary<SoundEffect, string> GenerateSoundFiles()
     {
         Directory.CreateDirectory(AppPaths.SoundsDirectory);
 
@@ -125,11 +156,14 @@ public sealed class SoundManager
                 Tone(520, 120, 0.45, Waveform.Sine, 0.3))
         };
 
+        var files = new Dictionary<SoundEffect, string>();
         foreach (var (effect, samples) in sounds)
         {
             string path = Path.Combine(AppPaths.SoundsDirectory, effect.ToString().ToLowerInvariant() + ".wav");
             WriteWav(path, samples);
-            _files[effect] = path;
+            files[effect] = path;
         }
+
+        return files;
     }
 }

@@ -14,7 +14,7 @@ Nesne Tabanlı Programlama (YMH 219) dersi ek uygulama ödevi 1. Zamanlayıcı (
 
 NuGet paketleri: `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`
 
-Seslerin hepsi kodla üretiliyor (`SoundSynth`), projede hazır ses dosyası yok. Çalma işlemi işletim sistemine göre yapılıyor: macOS'ta `afplay`, Windows'ta `winmm.dll` içindeki `PlaySound`, Linux'ta `aplay`.
+Seslerin hepsi kodla üretiliyor (`SoundSynth`), projede hazır ses dosyası yok. Sesler açılışta belleğe yükleniyor ve işletim sistemine göre çalınıyor: macOS'ta AppKit'in `NSSound` sınıfı (P/Invoke ile, `afplay` yedek olarak), Windows'ta `winmm.dll` içindeki `PlaySound`, Linux'ta `aplay`.
 
 ## Kurulum ve Çalıştırma
 
@@ -94,7 +94,7 @@ FlappyBird/
 │   ├── AppPaths.cs            → Veri klasörü yolları
 │   └── Audio/
 │       ├── SoundManager.cs    → Ses efektlerini üretir ve çalar
-│       ├── SoundPlayers.cs    → ISoundPlayer arayüzü + macOS / Windows / Linux uygulamaları
+│       ├── SoundPlayers.cs    → ISoundPlayer arayüzü + macOS (NSSound) / Windows / komut satırı uygulamaları
 │       └── SoundSynth.cs      → Ton/gürültü sentezleyip WAV dosyası yazar
 ├── Rendering/
 │   └── GameRenderer.cs        → Motorun durumunu Canvas'a çizer (katmanlar, animasyonlar)
@@ -107,7 +107,7 @@ FlappyBird/
 
 - **Kalıtım:** `Bird`, `PipePair` ve `Collectible` sınıfları `GameObject` sınıfından; `Coin` ve `ShieldPowerUp` sınıfları `Collectible` sınıfından türer.
 - **Çok biçimlilik:** Her sınıf `Update()` metodunu kendine göre uygular. `PipePair`, `CollidesWith()` metodunu iki boruyu kontrol edecek şekilde override eder. Toplanan nesnenin etkisi tür kontrolüyle (`switch (item) { case Coin: ... }`) belirlenir.
-- **Soyutlama ve arayüz:** `ISoundPlayer` arayüzünün her işletim sistemi için ayrı bir uygulaması var. `SoundManager` hangi sistemde çalıştığını bilmeden sadece `Play()` metodunu çağırır.
+- **Soyutlama ve arayüz:** `ISoundPlayer` arayüzünün her işletim sistemi için ayrı bir uygulaması var. `SoundManager` uygun oynatıcıyı seçer (biri çalışmazsa sıradakini dener) ve hangi sistemde çalıştığını bilmeden sadece `Play()` metodunu çağırır.
 - **Kapsülleme:** Skor, seviye, hız ve kalkan gibi durumlar `GameEngine` içinde `private set` ile korunur; arayüz bunları sadece okur.
 - **Generic sınıf:** `JsonFileStore<T>` hem skor tablosu hem ayarlar için kullanılır.
 - **Olaylar (event):** `GameEngine`, `GameEvent` ve `GameEnded` olaylarını yayınlar. Pencere bu olaylara ses, efekt ve skor kaydıyla tepki verir.
@@ -139,7 +139,8 @@ Konum: macOS'ta `~/.config/YMH219-FlappyBird/`, Windows'ta `%APPDATA%\YMH219-Fla
 ## Bilinen Sınırlamalar / Geliştirme Notları
 
 - Fizik kare (tick) tabanlı; çok yavaş bir bilgisayarda oyun biraz yavaşlayabilir.
-- macOS ve Linux'ta her ses için kısa ömürlü bir süreç (`afplay` / `aplay`) başlatılır. Windows'ta aynı anda tek ses çalar.
+- İlk sürümde macOS'ta her ses için ayrı bir `afplay` süreci başlatılıyordu ve ses açıkken oyun takılıyordu. Sesler artık belleğe yüklenip `NSSound` ile çalınıyor. Linux'ta hâlâ `aplay` süreci kullanılıyor.
+- Windows'ta `PlaySound` aynı anda tek ses çalar; yeni ses öncekini keser.
 - Pencere boyutu sabit (400×600 oyun alanı).
 - Görseller kodla çiziliyor, resim dosyası kullanılmıyor.
 
