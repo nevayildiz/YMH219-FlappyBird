@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using static FlappyBird.Services.Audio.SoundSynth;
 
 namespace FlappyBird.Services.Audio;
@@ -24,7 +25,7 @@ public sealed class SoundManager
 {
     private readonly Dictionary<SoundEffect, string> _files = new();
     private readonly ISoundPlayer? _player;
-    private bool _failed;
+    private volatile bool _failed;
 
     public SoundManager()
     {
@@ -59,16 +60,24 @@ public sealed class SoundManager
             return;
         }
 
-        try
+        ISoundPlayer player = _player!;
+        string file = path;
+
+        // Ses programını başlatmak birkaç milisaniye sürebilir; arayüz donmasın diye
+        // bu iş arka plandaki bir iş parçacığında (thread pool) yapılır.
+        Task.Run(() =>
         {
-            _player!.Play(path);
-        }
-        catch (Exception ex)
-        {
-            // Oynatıcı programı bulunamazsa (ör. afplay/aplay yok) sesi kapat, oyuna devam et.
-            _failed = true;
-            LastError = "Ses çalınamadı: " + ex.Message;
-        }
+            try
+            {
+                player.Play(file);
+            }
+            catch (Exception ex)
+            {
+                // Oynatıcı programı bulunamazsa (ör. afplay/aplay yok) sesi kapat, oyuna devam et.
+                _failed = true;
+                LastError = "Ses çalınamadı: " + ex.Message;
+            }
+        });
     }
 
     private static ISoundPlayer? CreatePlayerForCurrentOs()

@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using FlappyBird.Models;
 
 namespace FlappyBird.Rendering;
@@ -32,11 +33,11 @@ public sealed class GameRenderer
 
     private readonly Canvas _canvas;
     private readonly Rectangle _nightSky;
-    private readonly Canvas _stars;
+    private readonly Control _stars;
     private readonly Canvas _sun;
     private readonly Canvas _moon;
     private readonly List<CloudVisual> _clouds = new();
-    private readonly Canvas[] _skylineStrips = new Canvas[2];
+    private readonly Control[] _skylineStrips = new Control[2];
     private readonly Rectangle _nightTint;
     private readonly List<PipeVisual> _pipes = new();
     private readonly Canvas _groundStripes;
@@ -66,7 +67,8 @@ public sealed class GameRenderer
         };
         Add(_nightSky);
 
-        _stars = CreateStars();
+        _stars = Rasterize(CreateStars(), SceneWidth, SceneHeight);
+        _stars.Opacity = 0;
         Add(_stars);
         _moon = CreateMoon();
         Add(_moon, 305, 60);
@@ -85,7 +87,7 @@ public sealed class GameRenderer
         var skyline = CreateSkylineLayout();
         for (int i = 0; i < _skylineStrips.Length; i++)
         {
-            _skylineStrips[i] = CreateSkylineStrip(skyline);
+            _skylineStrips[i] = Rasterize(CreateSkylineStrip(skyline), SceneWidth, SceneHeight);
             Add(_skylineStrips[i]);
         }
 
@@ -302,7 +304,7 @@ public sealed class GameRenderer
 
     private static Canvas CreateStars()
     {
-        var stars = new Canvas { Width = SceneWidth, Height = SceneHeight, Opacity = 0 };
+        var stars = new Canvas { Width = SceneWidth, Height = SceneHeight };
         var random = new Random(7);
         for (int i = 0; i < 45; i++)
         {
@@ -395,6 +397,34 @@ public sealed class GameRenderer
     }
 
     // ================= Yardımcılar =================
+
+    /// <summary>
+    /// Çok sayıda küçük şekilden oluşan sabit bir katmanı (şehir, yıldızlar) bir kez resme çevirir.
+    /// Her karede yüzlerce şekil yerine tek bir resim çizildiği için oyun daha akıcı çalışır.
+    /// Resim oluşturulamazsa şekiller olduğu gibi kullanılır.
+    /// </summary>
+    private static Control Rasterize(Control visual, double width, double height)
+    {
+        const double scale = 2; // Retina ekranlarda net görünmesi için 2x çözünürlük
+
+        try
+        {
+            var size = new Size(width, height);
+            visual.Measure(size);
+            visual.Arrange(new Rect(size));
+
+            var bitmap = new RenderTargetBitmap(
+                new PixelSize((int)(width * scale), (int)(height * scale)),
+                new Vector(96 * scale, 96 * scale));
+            bitmap.Render(visual);
+
+            return new Image { Source = bitmap, Width = width, Height = height, IsHitTestVisible = false };
+        }
+        catch (Exception)
+        {
+            return visual;
+        }
+    }
 
     private void Add(Control control, double x = 0, double y = 0) => AddTo(_canvas, control, x, y);
 
