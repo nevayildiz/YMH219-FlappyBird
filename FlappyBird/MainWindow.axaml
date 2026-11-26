@@ -54,7 +54,7 @@
                 BorderBrush="#2F4A14" BorderThickness="3">
             <Panel>
                 <!-- Tüm oyun grafikleri GameRenderer tarafından kodla çizilir -->
-                <Canvas x:Name="GameCanvas" Width="400" Height="600" ClipToBounds="True" />
+                <Canvas x:Name="GameCanvas" Width="400" Height="600" ClipToBounds="True" Focusable="True" />
 
                 <!-- Oyun içi göstergeler (HUD) -->
                 <Grid x:Name="HudPanel" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False"

@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     }
 
     private const int ToastDuration = 70;
+    private const double StepSeconds = 1.0 / 60.0;   // oyun mantığı sabit 60 adım/saniye
+    private const int MaxStepsPerFrame = 5;
 
     private readonly GameEngine _engine;
     private readonly GameRenderer _renderer;
@@ -35,12 +37,15 @@ public partial class MainWindow : Window
     private readonly JsonFileStore<AppSettings> _settingsStore = new("settings.json");
     private readonly AppSettings _settings;
     private readonly SoundManager _sound = new();
-    private readonly DispatcherTimer _gameTimer;
 
     private Screen _screen = Screen.Menu;
     private bool _flapKeyHeld;   // tuş basılı tutulunca sürekli zıplamayı engeller
     private int _toastTicks;
     private int _lastRank = -1;
+
+    private TimeSpan? _lastFrameTime;
+    private double _accumulator;
+    private bool _isClosed;
 
     public MainWindow()
     {
@@ -66,16 +71,16 @@ public partial class MainWindow : Window
         // Pencere arka plana geçerse oyunu otomatik duraklat
         Deactivated += (_, _) =>
         {
+            _flapKeyHeld = false;
             if (_engine.Status == GameStatus.Running)
             {
                 _engine.TogglePause();
             }
         };
 
-        // Oyun döngüsü: ~60 FPS
-        _gameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        _gameTimer.Tick += OnGameTick;
-        _gameTimer.Start();
+        // Oyun döngüsü: ekran yenilemesine bağlı (vsync) kare çağrısı.
+        // DispatcherTimer'a göre çok daha düzgün çalışır.
+        Opened += (_, _) => RequestAnimationFrame(OnAnimationFrame);
 
         ShowScreen(Screen.Menu);
         ShowWarnings();
@@ -86,18 +91,52 @@ public partial class MainWindow : Window
 
     // ================= Oyun döngüsü =================
 
-    private void OnGameTick(object? sender, EventArgs e)
+    /// <summary>
+    /// Her ekran karesinde çağrılır. Oyun mantığı, kare hızından bağımsız olarak saniyede
+    /// sabit 60 adım ilerler (fixed timestep); böylece oyun her bilgisayarda aynı hızda oynar.
+    /// </summary>
+    private void OnAnimationFrame(TimeSpan time)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        if (_lastFrameTime is { } last)
+        {
+            // Pencere uzun süre beklediyse (ör. sürüklenirken) birden ileri sıçramasın
+            _accumulator += Math.Min((time - last).TotalSeconds, 0.25);
+        }
+        _lastFrameTime = time;
+
+        int steps = 0;
+        while (_accumulator >= StepSeconds && steps < MaxStepsPerFrame)
+        {
+            StepGame();
+            _accumulator -= StepSeconds;
+            steps++;
+        }
+
+        if (steps == MaxStepsPerFrame)
+        {
+            _accumulator = 0;
+        }
+
+        _renderer.Render(_engine);
+        UpdateHud();
+
+        RequestAnimationFrame(OnAnimationFrame);
+    }
+
+    private void StepGame()
     {
         _engine.Tick();
-        _renderer.Render(_engine);
 
         if (_toastTicks > 0)
         {
             _toastTicks--;
             ToastText.Opacity = Math.Min(1, _toastTicks / 20.0);
         }
-
-        UpdateHud();
     }
 
     private void OnGameEvent(object? sender, GameEventArgs e)
@@ -159,11 +198,22 @@ public partial class MainWindow : Window
                 RefreshLeaderboard();
                 break;
             case Screen.Game:
-                Focus();
+                FocusGameArea();
                 break;
         }
 
         UpdateHud();
+    }
+
+    /// <summary>
+    /// Klavye olaylarının pencereye ulaşması için odağın görünür bir kontrolde olması gerekir.
+    /// Menü gizlenince odak kaybolmasın diye oyun alanına odak verilir.
+    /// </summary>
+    private void FocusGameArea()
+    {
+        GameCanvas.Focus();
+        // Menü gizlendikten sonraki yerleşim (layout) tamamlanınca tekrar dene
+        Dispatcher.UIThread.Post(() => GameCanvas.Focus(), DispatcherPriority.Input);
     }
 
     private void StartGame()
@@ -263,6 +313,7 @@ public partial class MainWindow : Window
     {
         if (_screen == Screen.Game)
         {
+            GameCanvas.Focus();
             _engine.Flap();
         }
     }
@@ -273,7 +324,11 @@ public partial class MainWindow : Window
 
     private void Back_Click(object? sender, RoutedEventArgs e) => ShowScreen(Screen.Menu);
 
-    private void Retry_Click(object? sender, RoutedEventArgs e) => RestartGame();
+    private void Retry_Click(object? sender, RoutedEventArgs e)
+    {
+        RestartGame();
+        FocusGameArea();
+    }
 
     private void MainMenu_Click(object? sender, RoutedEventArgs e) => ShowScreen(Screen.Menu);
 
@@ -282,6 +337,7 @@ public partial class MainWindow : Window
         if (_screen == Screen.Game)
         {
             RestartGame();
+            FocusGameArea();
         }
         else
         {
@@ -289,7 +345,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Pause_Click(object? sender, RoutedEventArgs e) => _engine.TogglePause();
+    private void Pause_Click(object? sender, RoutedEventArgs e)
+    {
+        _engine.TogglePause();
+        FocusGameArea();
+    }
 
     private void Sound_Click(object? sender, RoutedEventArgs e) => ToggleSound();
 
@@ -498,7 +558,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _gameTimer.Stop();
+        _isClosed = true;
         base.OnClosed(e);
     }
 }
